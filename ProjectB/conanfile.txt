@@ -1,0 +1,9 @@
+[requires]
+liba/1.0.0
+
+[generators]
+CMakeDeps
+CMakeToolchain
+
+[options]
+liba:shared=True
