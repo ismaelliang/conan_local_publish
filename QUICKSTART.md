@@ -5,7 +5,7 @@
 如果你想立即看到效果，只需运行：
 
 ```bash
-./build_and_publish.sh
+./build_local.sh
 ```
 
 这个命令会自动完成所有步骤并运行演示程序。
@@ -31,19 +31,19 @@ gcc --version
 
 如果你想了解每个步骤：
 
-### 1️⃣ 启动本地服务器
+### 1️⃣ 查看手动步骤
 ```bash
-./scripts/start_conan_server.sh
+./manual_steps.sh
 ```
 
-### 2️⃣ 发布库项目
+### 2️⃣ 只构建库项目
 ```bash
-./build_and_publish.sh --only-a
+./build_local.sh --only-a
 ```
 
-### 3️⃣ 构建应用项目
+### 3️⃣ 只构建应用项目
 ```bash
-./build_and_publish.sh --only-b
+./build_local.sh --only-b
 ```
 
 ## ✅ 验证结果
@@ -61,23 +61,23 @@ Demo completed successfully!
 ## 🛠️ 常用操作
 
 ```bash
-# 查看 Conan 远程仓库
-conan remote list
+# 查看 Conan 包列表
+conan list "liba/*"
 
-# 查看已安装的包
-conan list
+# 查看缓存信息
+./build_local.sh --info
 
-# 停止服务器
-./scripts/stop_conan_server.sh
+# 清理缓存
+./build_local.sh --clean-only
 
 # 清理重新构建
-./build_and_publish.sh --clean
+./build_local.sh --clean
 ```
 
 ## 🆘 遇到问题？
 
-1. **检查脚本权限**：`chmod +x *.sh scripts/*.sh`
-2. **查看日志**：`tail -f /opt/conan_server/server.log`
+1. **检查脚本权限**：`chmod +x *.sh`
+2. **查看缓存信息**：`./build_local.sh --info`
 3. **重置环境**：删除 `build/` 目录并重新运行
 4. **参考完整文档**：查看 `README.md`
 

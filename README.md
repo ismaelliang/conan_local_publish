@@ -1,10 +1,10 @@
-# Conan Local Server Demo
+# Conan Local Directory Demo
 
-这个项目演示了如何使用本地 Conan 服务器来管理 C++ 库的依赖关系。项目包含：
+这个项目演示了如何使用本地目录方式来管理 C++ 库的依赖关系。项目包含：
 
 - **ProjectA**: 一个 C++ 库项目，提供数学运算功能
 - **ProjectB**: 一个应用程序，依赖并使用 ProjectA 库
-- **本地 Conan 服务器**: 用于存储和分发 ProjectA 库
+- **本地缓存目录**: 用于存储和管理 ProjectA 库包
 
 ## 项目结构
 
@@ -20,11 +20,13 @@ new_lib/
 │   ├── src/main.cpp        # 主程序
 │   ├── CMakeLists.txt      # CMake 配置
 │   └── conanfile.txt       # Conan 依赖配置
-├── scripts/                 # 工具脚本
+├── scripts/                 # 工具脚本（服务器方式，已弃用）
 │   ├── start_conan_server.sh   # 启动 Conan 服务器
 │   ├── stop_conan_server.sh    # 停止 Conan 服务器
 │   └── setup_conan_remote.sh   # 配置 Conan 远程仓库
-├── build_and_publish.sh    # 一键构建脚本
+├── build_and_publish.sh    # 一键构建脚本（服务器方式，已弃用）
+├── build_local.sh          # 本地目录方式一键构建脚本 ⭐
+├── manual_steps.sh         # 手动步骤演示脚本
 └── README.md               # 项目说明
 ```
 
@@ -36,9 +38,6 @@ new_lib/
 # 安装 Conan
 pip install conan
 
-# 安装 Conan 服务器（可选，用于本地开发）
-pip install conan_server
-
 # 确保安装了 CMake 和 C++ 编译器
 sudo apt-get install cmake build-essential  # Ubuntu/Debian
 # 或
@@ -49,62 +48,49 @@ sudo apt-get install cmake build-essential  # Ubuntu/Debian
 
 ### 方法一：一键构建（推荐）
 
-运行一键构建脚本，它会自动完成所有步骤：
+运行本地目录一键构建脚本：
 
 ```bash
-./build_and_publish.sh
+./build_local.sh
 ```
 
 这个脚本会：
-1. 启动本地 Conan 服务器（如果未运行）
-2. 配置 Conan 远程仓库
-3. 构建并发布 ProjectA 到本地服务器
-4. 构建 ProjectB 并运行演示
+1. 构建并缓存 ProjectA 到 Conan 本地缓存
+2. 构建 ProjectB 并运行演示
+3. 显示缓存信息
 
-### 方法二：手动步骤
+### 方法二：查看手动步骤
+
+如果你想了解具体步骤：
+
+```bash
+./manual_steps.sh
+```
+
+### 方法三：完全手动操作
 
 如果你想了解每个步骤的详细过程：
 
-#### 1. 启动本地 Conan 服务器
-
-```bash
-./scripts/start_conan_server.sh
-```
-
-服务器将在 `http://localhost:9300` 启动。
-
-#### 2. 配置 Conan 远程仓库
-
-```bash
-./scripts/setup_conan_remote.sh
-```
-
-或手动配置：
-
-```bash
-conan remote add local_server http://localhost:9300
-```
-
-#### 3. 构建并发布 ProjectA
+#### 1. 构建并缓存 ProjectA
 
 ```bash
 cd ProjectA
-conan create . --version=1.0.0
-conan upload "liba/1.0.0" -r=local_server -c
+conan create .
 cd ..
 ```
 
-#### 4. 构建 ProjectB
+#### 2. 构建 ProjectB
 
 ```bash
 cd ProjectB
-conan install . --output-folder=build --build=missing -r=local_server
-cmake -B build -S . -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake
+rm -rf build  # 清理旧构建
+conan install . --output-folder=build --build=missing
+cmake -B build -S . -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 cd ..
 ```
 
-#### 5. 运行 ProjectB
+#### 3. 运行 ProjectB
 
 ```bash
 ./ProjectB/build/bin/B
@@ -112,29 +98,32 @@ cd ..
 
 ## 脚本选项
 
-一键构建脚本支持多种选项：
+本地目录构建脚本支持多种选项：
 
 ```bash
 # 完整构建和运行（默认）
-./build_and_publish.sh
+./build_local.sh
 
-# 只构建和发布 ProjectA
-./build_and_publish.sh --only-a
+# 只构建和缓存 ProjectA
+./build_local.sh --only-a
 
-# 只构建 ProjectB（假设 A 已发布）
-./build_and_publish.sh --only-b
+# 只构建 ProjectB（假设 A 已缓存）
+./build_local.sh --only-b
 
 # 构建但不运行 ProjectB
-./build_and_publish.sh --no-run
+./build_local.sh --no-run
 
-# 清理构建产物后重新构建
-./build_and_publish.sh --clean
+# 清理缓存后重新构建
+./build_local.sh --clean
 
-# 跳过服务器启动检查
-./build_and_publish.sh --skip-server
+# 只清理缓存
+./build_local.sh --clean-only
+
+# 显示缓存信息
+./build_local.sh --info
 
 # 显示帮助信息
-./build_and_publish.sh --help
+./build_local.sh --help
 ```
 
 ## ProjectA 库功能
@@ -149,71 +138,75 @@ int result2 = multiply(4, 5);      // 乘法运算
 const char* name = get_library_name(); // 获取库名称
 ```
 
-## 服务器管理
+## 缓存管理
 
-### 启动服务器
+### 查看缓存信息
 ```bash
-./scripts/start_conan_server.sh
+./build_local.sh --info
 ```
 
-### 停止服务器
+### 清理缓存
 ```bash
-./scripts/stop_conan_server.sh
+./build_local.sh --clean-only
 ```
 
-### 查看服务器状态
+### 查看Conan包列表
 ```bash
-curl http://localhost:9300/v1/ping
+conan list
+conan list "liba/*"
 ```
 
-### 查看服务器日志
+### 手动清理
 ```bash
-tail -f /opt/conan_server/server.log
+rm -rf ~/.conan-cache
 ```
 
 ## 故障排除
 
 ### 常见问题
 
-1. **端口被占用**
-   ```bash
-   # 检查端口使用情况
-   netstat -tuln | grep :9300
-   
-   # 停止现有服务器
-   ./scripts/stop_conan_server.sh
-   ```
-
-2. **权限问题**
+1. **权限问题**
    ```bash
    # 确保脚本有执行权限
-   chmod +x scripts/*.sh
-   chmod +x build_and_publish.sh
-   ```
-
-3. **Conan 找不到包**
-   ```bash
-   # 检查远程仓库配置
-   conan remote list
+   chmod +x *.sh
    
-   # 重新配置远程仓库
-   ./scripts/setup_conan_remote.sh
+   # 确保缓存目录权限（通常不需要）
+   chmod 755 ~/.conan-cache
    ```
 
-4. **编译错误**
+2. **Conan 找不到包**
+   ```bash
+   # 检查缓存内容
+   ./build_local.sh --info
+   
+   # 查看Conan包列表
+   conan list "liba/*"
+   
+   # 重新构建ProjectA
+   ./build_local.sh --only-a
+   ```
+
+3. **编译错误**
    ```bash
    # 检查编译器和 CMake 版本
    gcc --version
    cmake --version
    
-   # 清理构建缓存
-   ./build_and_publish.sh --clean
+   # 清理重新构建
+   ./build_local.sh --clean
+   ```
+
+4. **缓存目录问题**
+   ```bash
+   # 手动创建缓存目录
+   mkdir -p ~/.conan-cache
+   chmod 755 ~/.conan-cache
    ```
 
 ### 日志位置
 
-- Conan 服务器日志：`/opt/conan_server/server.log`
-- 服务器 PID 文件：`/opt/conan_server/server.pid`
+- 本地缓存目录：`~/.conan-cache`
+- Conan 包缓存：`~/.conan2/p/`
 - 构建日志：在各自的 `build/` 目录中
 
 ## 开发工作流
@@ -224,7 +217,6 @@ tail -f /opt/conan_server/server.log
 cd ProjectA
 # 修改代码...
 conan create . --version=1.0.1  # 使用新版本号
-conan upload "liba/1.0.1" -r=local_server -c
 cd ..
 ```
 
@@ -236,8 +228,8 @@ cd ..
 
 cd ProjectB
 rm -rf build  # 清理旧构建
-conan install . --output-folder=build --build=missing -r=local_server
-cmake -B build -S . -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake
+conan install . --output-folder=build --build=missing
+cmake -B build -S . -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ./build/bin/B
 cd ..
@@ -252,7 +244,6 @@ cd ..
 ```ini
 [requires]
 liba/1.0.0
-
 boost/1.82.0    # 添加 Boost 库
 openssl/1.1.1   # 添加 OpenSSL 库
 

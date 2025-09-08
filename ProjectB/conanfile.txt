@@ -6,4 +6,5 @@ CMakeDeps
 CMakeToolchain
 
 [options]
-liba:shared=True
+liba/*:shared=True
+loal
